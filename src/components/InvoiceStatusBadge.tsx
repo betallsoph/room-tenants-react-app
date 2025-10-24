@@ -2,19 +2,17 @@ import { Badge } from '@chakra-ui/react';
 import type { InvoiceStatus } from '../types';
 
 export const invoiceStatusLabels: Record<InvoiceStatus, string> = {
-  draft: 'Nháp',
-  sent: 'Đã gửi',
+  pending: 'Chờ thanh toán',
   paid: 'Đã thanh toán',
   overdue: 'Quá hạn',
   cancelled: 'Đã hủy',
 };
 
 const colorMap: Record<InvoiceStatus, string> = {
-  draft: 'gray',
-  sent: 'blue',
+  pending: 'blue',
   paid: 'green',
   overdue: 'red',
-  cancelled: 'orange',
+  cancelled: 'gray',
 };
 
 export function InvoiceStatusBadge({ status }: { status: InvoiceStatus }) {

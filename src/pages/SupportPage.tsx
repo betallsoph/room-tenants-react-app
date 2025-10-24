@@ -10,9 +10,11 @@ import {
   Link as ChakraLink,
   SimpleGrid,
 } from '@chakra-ui/react';
-import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 
 export function SupportPage() {
+  const navigate = useNavigate();
+
   return (
     <Box>
       <Heading fontSize={{ base: '2xl', md: '3xl' }} color="gray.800" mb={{ base: 4, md: 6 }}>
@@ -36,9 +38,11 @@ export function SupportPage() {
               </Text>
             </Box>
             <Stack gap={3}>
-              <Button asChild colorScheme="red" variant="solid">
-                <ChakraLink
-                  href="tel:1900636789"
+              <ChakraLink href="tel:1900636789" _hover={{ textDecoration: 'none' }}>
+                <Button
+                  colorScheme="red"
+                  variant="solid"
+                  w="full"
                   display="flex"
                   alignItems="center"
                   justifyContent="space-between"
@@ -48,13 +52,20 @@ export function SupportPage() {
                   <Badge colorScheme="red" borderRadius="full">
                     24/7
                   </Badge>
-                </ChakraLink>
-              </Button>
-              <Button asChild colorScheme="blue" variant="outline">
-                <ChakraLink href="mailto:support@roomtenant.vn">Gửi email hỗ trợ</ChakraLink>
-              </Button>
-              <Button asChild variant="ghost" colorScheme="blue" justifyContent="flex-start">
-                <Link to="/requests">Tạo yêu cầu bảo trì</Link>
+                </Button>
+              </ChakraLink>
+              <ChakraLink href="mailto:support@roomtenant.vn" _hover={{ textDecoration: 'none' }}>
+                <Button colorScheme="blue" variant="outline" w="full">
+                  Gửi email hỗ trợ
+                </Button>
+              </ChakraLink>
+              <Button
+                variant="ghost"
+                colorScheme="blue"
+                justifyContent="flex-start"
+                onClick={() => navigate('/requests')}
+              >
+                Tạo yêu cầu bảo trì
               </Button>
             </Stack>
           </Card.Body>

@@ -80,8 +80,8 @@ export function TenantProvider({ children }: { children: ReactNode }) {
           ? {
               ...invoice,
               status: InvoiceStatus.PAID,
-              balanceDue: 0,
               paidAt: new Date(),
+              updatedAt: new Date(),
             }
           : invoice,
       ),

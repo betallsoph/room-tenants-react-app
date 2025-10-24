@@ -12,7 +12,7 @@ import {
   Button,
   Progress,
 } from '@chakra-ui/react';
-import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useTenantContext } from '../contexts/TenantContext';
 import { InvoiceStatus, RequestStatus } from '../types';
 
@@ -24,30 +24,48 @@ const currencyFormatter = new Intl.NumberFormat('vi-VN', {
 
 const dateFormatter = new Intl.DateTimeFormat('vi-VN');
 
-function formatPeriod(period: string) {
-  const [year, month] = period.split('-');
-  return `Tháng ${month}/${year}`;
-}
-
 function calculateDaysBetween(from: Date, to: Date) {
   const difference = Math.ceil((to.getTime() - from.getTime()) / (1000 * 60 * 60 * 24));
   return difference > 0 ? difference : 0;
 }
 
+const roomStatusLabels: Record<string, string> = {
+  available: 'Phòng trống',
+  occupied: 'Đang sử dụng',
+  maintenance: 'Đang bảo trì',
+  reserved: 'Đã giữ chỗ',
+};
+
+const tenantStatusLabels: Record<string, string> = {
+  active: 'Bạn cùng phòng',
+  expired: 'Đã rời phòng',
+  pending: 'Sắp chuyển vào',
+};
+
+function getInvoiceBalance(invoice: { status: InvoiceStatus; totalAmount: number }) {
+  return invoice.status === InvoiceStatus.PAID || invoice.status === InvoiceStatus.CANCELLED
+    ? 0
+    : invoice.totalAmount;
+}
+
+function formatInvoicePeriod(period: Date) {
+  const month = (period.getMonth() + 1).toString().padStart(2, '0');
+  const year = period.getFullYear();
+  return `Tháng ${month}/${year}`;
+}
+
 export function DashboardPage() {
   const { profile, invoices, serviceRequests, notifications, utilities } = useTenantContext();
+  const navigate = useNavigate();
 
   const outstandingBalance = invoices
-    .filter(
-      (invoice) =>
-        invoice.status !== InvoiceStatus.PAID && invoice.status !== InvoiceStatus.CANCELLED,
-    )
-    .reduce((sum, invoice) => sum + invoice.balanceDue, 0);
+    .filter((invoice) => invoice.status !== InvoiceStatus.PAID && invoice.status !== InvoiceStatus.CANCELLED)
+    .reduce((sum, invoice) => sum + getInvoiceBalance(invoice), 0);
 
   const overdueInvoices = invoices.filter((invoice) => invoice.status === InvoiceStatus.OVERDUE);
 
   const upcomingInvoice = [...invoices]
-    .filter((invoice) => invoice.status === InvoiceStatus.SENT || invoice.status === InvoiceStatus.DRAFT)
+    .filter((invoice) => invoice.status === InvoiceStatus.PENDING)
     .sort((a, b) => a.dueDate.getTime() - b.dueDate.getTime())[0] ?? null;
 
   const activeRequests = serviceRequests.filter(
@@ -61,7 +79,9 @@ export function DashboardPage() {
 
   const utilitiesOverview = utilities.slice(0, 2);
 
-  const contractDaysLeft = calculateDaysBetween(new Date(), profile.contractEndDate);
+  const contractDaysLeft = profile.contractEndDate
+    ? calculateDaysBetween(new Date(), profile.contractEndDate)
+    : 0;
 
   return (
     <Box>
@@ -82,13 +102,13 @@ export function DashboardPage() {
         </Box>
 
         <Button
-          asChild
           colorScheme="blue"
           variant="solid"
           size={{ base: 'sm', md: 'md' }}
           w={{ base: 'full', sm: 'auto' }}
+          onClick={() => navigate('/requests')}
         >
-          <Link to="/requests">Gửi yêu cầu mới</Link>
+          Gửi yêu cầu mới
         </Button>
       </Flex>
 
@@ -133,14 +153,16 @@ export function DashboardPage() {
                   Tòa / Block
                 </Text>
                 <Text fontWeight="medium">
-                  {profile.room.building} — {profile.room.block}
+                  {profile.room.building.name} — {profile.room.block.name}
                 </Text>
               </Flex>
               <Flex align="center" justify="space-between">
                 <Text color="gray.500" fontSize="sm">
-                  Tầng
+                  Trạng thái
                 </Text>
-                <Text fontWeight="medium">{profile.room.floor}</Text>
+                <Text fontWeight="medium">
+                  {roomStatusLabels[profile.room.status] ?? profile.room.status}
+                </Text>
               </Flex>
               <Flex align="center" justify="space-between">
                 <Text color="gray.500" fontSize="sm">
@@ -179,7 +201,7 @@ export function DashboardPage() {
                       </Box>
                     </Flex>
                     <Badge variant="subtle" colorScheme="gray">
-                      Roomate
+                      {tenantStatusLabels[roommate.status] ?? 'Bạn cùng phòng'}
                     </Badge>
                   </Flex>
                 ))}
@@ -218,7 +240,7 @@ export function DashboardPage() {
                   <Flex justify="space-between" align="flex-end" mt={1}>
                     <Box>
                       <Text fontWeight="medium" color="gray.800">
-                        {formatPeriod(upcomingInvoice.period)}
+                        {formatInvoicePeriod(upcomingInvoice.month)}
                       </Text>
                       <Text color="gray.500" fontSize="sm">
                         Hạn thanh toán: {dateFormatter.format(upcomingInvoice.dueDate)}
@@ -242,8 +264,13 @@ export function DashboardPage() {
                   <Text fontWeight="semibold" color="gray.700">
                     Yêu cầu gần đây
                   </Text>
-                  <Button asChild variant="ghost" colorScheme="blue" size="sm">
-                    <Link to="/requests">Xem tất cả</Link>
+                  <Button
+                    variant="ghost"
+                    colorScheme="blue"
+                    size="sm"
+                    onClick={() => navigate('/requests')}
+                  >
+                    Xem tất cả
                   </Button>
                 </Flex>
                 {activeRequests.slice(0, 2).map((request) => (
@@ -359,8 +386,13 @@ export function DashboardPage() {
                 </Box>
               ))}
             </Stack>
-            <Button asChild variant="ghost" colorScheme="blue" alignSelf="flex-start">
-              <Link to="/notifications">Xem tất cả thông báo</Link>
+            <Button
+              variant="ghost"
+              colorScheme="blue"
+              alignSelf="flex-start"
+              onClick={() => navigate('/notifications')}
+            >
+              Xem tất cả thông báo
             </Button>
           </Card.Body>
         </Card.Root>

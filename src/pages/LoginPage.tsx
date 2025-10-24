@@ -118,7 +118,11 @@ export function LoginPage() {
               <button type="submit" className="auth-primary-btn" disabled={submitting}>
                 {submitting ? 'Đang đăng nhập...' : 'Đăng nhập'}
               </button>
-              <button type="button" className="auth-secondary-btn">
+              <button
+                type="button"
+                className="auth-secondary-btn"
+                onClick={() => navigate('/register')}
+              >
                 Đăng ký
               </button>
             </div>

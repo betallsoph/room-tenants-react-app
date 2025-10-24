@@ -24,6 +24,19 @@ const currencyFormatter = new Intl.NumberFormat('vi-VN', {
   maximumFractionDigits: 0,
 });
 
+const roomStatusLabels: Record<string, string> = {
+  available: 'Phòng trống',
+  occupied: 'Đang sử dụng',
+  maintenance: 'Đang bảo trì',
+  reserved: 'Đã giữ chỗ',
+};
+
+const tenantStatusLabels: Record<string, string> = {
+  active: 'Đang thuê',
+  expired: 'Kết thúc',
+  pending: 'Chuẩn bị vào ở',
+};
+
 export function ProfilePage() {
   const { profile } = useTenantContext();
 
@@ -48,8 +61,18 @@ export function ProfilePage() {
                   {profile.fullName}
                 </Heading>
                 <Text color="gray.500" fontSize="sm">
-                  Cư dân phòng {profile.room.roomNumber}, {profile.room.block}
+                  Cư dân phòng {profile.room.roomNumber}, {profile.room.block.name}
                 </Text>
+                <Badge
+                  variant="subtle"
+                  colorScheme="green"
+                  mt={2}
+                  borderRadius="full"
+                  px={3}
+                  py={1}
+                >
+                  {tenantStatusLabels[profile.status] ?? profile.status}
+                </Badge>
                 <Badge
                   variant="subtle"
                   colorScheme="blue"
@@ -66,6 +89,9 @@ export function ProfilePage() {
             <Stack gap={3}>
               <InfoRow label="Số điện thoại" value={profile.phone} />
               <InfoRow label="Email" value={profile.email} />
+              <InfoRow label="CCCD/CMND" value={profile.idCard} />
+              <InfoRow label="Ngày sinh" value={dateFormatter.format(profile.dateOfBirth)} />
+              {profile.hometown && <InfoRow label="Quê quán" value={profile.hometown} />}
               <InfoRow label="Liên hệ khẩn cấp" value={`${profile.emergencyContact.name} (${profile.emergencyContact.relation})`} />
               <InfoRow label="Điện thoại khẩn cấp" value={profile.emergencyContact.phone} />
             </Stack>
@@ -86,16 +112,23 @@ export function ProfilePage() {
               Thông tin hợp đồng
             </Heading>
             <Stack gap={3}>
-              <InfoRow label="Tòa nhà" value={profile.room.building} />
-              <InfoRow label="Block" value={profile.room.block} />
+              <InfoRow label="Tòa nhà" value={profile.room.building.name} />
+              <InfoRow label="Địa chỉ" value={profile.room.building.address} />
+              <InfoRow label="Block" value={profile.room.block.name} />
               <InfoRow label="Phòng" value={profile.room.roomNumber} />
-              <InfoRow label="Tầng" value={profile.room.floor.toString()} />
+              <InfoRow
+                label="Trạng thái phòng"
+                value={roomStatusLabels[profile.room.status] ?? profile.room.status}
+              />
               <InfoRow label="Diện tích" value={`${profile.room.area} m²`} />
+              <InfoRow label="Sức chứa" value={`${profile.room.capacity} người`} />
             </Stack>
             <Box h="1px" bg="gray.100" borderRadius="full" />
             <Stack gap={3}>
               <InfoRow label="Ngày bắt đầu" value={dateFormatter.format(profile.moveInDate)} />
-              <InfoRow label="Ngày kết thúc" value={dateFormatter.format(profile.contractEndDate)} />
+              {profile.contractEndDate && (
+                <InfoRow label="Ngày kết thúc" value={dateFormatter.format(profile.contractEndDate)} />
+              )}
               <InfoRow label="Tiền cọc" value={currencyFormatter.format(profile.deposit)} />
               <InfoRow label="Tiền thuê tháng" value={currencyFormatter.format(profile.monthlyRent)} />
             </Stack>
@@ -131,7 +164,7 @@ export function ProfilePage() {
                   </Box>
                 </Flex>
                 <Badge variant="subtle" colorScheme="gray" borderRadius="full">
-                  Roomate
+                  {tenantStatusLabels[roommate.status] ?? 'Bạn cùng phòng'}
                 </Badge>
               </Flex>
             ))}

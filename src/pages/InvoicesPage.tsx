@@ -38,11 +38,7 @@ function matchesFilter(invoice: Invoice, filter: InvoiceFilter) {
   if (filter === 'overdue') return invoice.status === InvoiceStatus.OVERDUE;
   if (filter === 'paid') return invoice.status === InvoiceStatus.PAID;
   if (filter === 'open') {
-    return (
-      invoice.status === InvoiceStatus.SENT ||
-      invoice.status === InvoiceStatus.DRAFT ||
-      invoice.status === InvoiceStatus.OVERDUE
-    );
+    return invoice.status === InvoiceStatus.PENDING || invoice.status === InvoiceStatus.OVERDUE;
   }
   return true;
 }
@@ -50,10 +46,14 @@ function matchesFilter(invoice: Invoice, filter: InvoiceFilter) {
 function matchesKeyword(invoice: Invoice, keyword: string) {
   const query = keyword.trim().toLowerCase();
   if (!query) return true;
+  const periodLabel = formatPeriod(invoice.month).toLowerCase();
+  const breakdown = getInvoiceBreakdown(invoice);
+
   return (
-    invoice.code.toLowerCase().includes(query) ||
-    invoice.period.toLowerCase().includes(query) ||
-    invoice.lineItems.some((item) => item.label.toLowerCase().includes(query))
+    periodLabel.includes(query) ||
+    invoice.status.toLowerCase().includes(query) ||
+    invoice.notes?.toLowerCase().includes(query) ||
+    breakdown.some((item) => item.label.toLowerCase().includes(query))
   );
 }
 
@@ -66,7 +66,7 @@ export function InvoicesPage() {
     return [...invoices]
       .filter((invoice) => matchesFilter(invoice, statusFilter))
       .filter((invoice) => matchesKeyword(invoice, searchQuery))
-      .sort((a, b) => b.issueDate.getTime() - a.issueDate.getTime());
+      .sort((a, b) => b.month.getTime() - a.month.getTime());
   }, [invoices, statusFilter, searchQuery]);
 
   const stats = useMemo(() => {
@@ -79,13 +79,14 @@ export function InvoicesPage() {
 
     for (const invoice of invoices) {
       totals.total += invoice.totalAmount;
+      const balance = getInvoiceBalance(invoice);
       if (invoice.status === InvoiceStatus.PAID) {
         totals.paid += invoice.totalAmount;
       } else if (invoice.status === InvoiceStatus.OVERDUE) {
-        totals.overdue += invoice.balanceDue;
-        totals.outstanding += invoice.balanceDue;
+        totals.overdue += balance;
+        totals.outstanding += balance;
       } else {
-        totals.outstanding += invoice.balanceDue;
+        totals.outstanding += balance;
       }
     }
 
@@ -107,7 +108,7 @@ export function InvoicesPage() {
     markInvoicePaid(invoiceId);
     appToaster.success({
       title: 'Cảm ơn bạn đã thanh toán!',
-      description: `Hóa đơn ${formatPeriod(target.period)} được cập nhật sang trạng thái Đã thanh toán.`,
+      description: `Hóa đơn ${formatPeriod(target.month)} được cập nhật sang trạng thái Đã thanh toán.`,
     });
   };
 
@@ -198,15 +199,18 @@ export function InvoicesPage() {
               filteredInvoices.map((invoice) => (
                 <Table.Row key={invoice.id}>
                   <Table.Cell fontWeight="medium" color="gray.800">
-                    {formatPeriod(invoice.period)}
+                    {formatPeriod(invoice.month)}
                   </Table.Cell>
-                  <Table.Cell color="gray.600">{dateFormatter.format(invoice.issueDate)}</Table.Cell>
+                  <Table.Cell color="gray.600">{dateFormatter.format(invoice.createdAt)}</Table.Cell>
                   <Table.Cell color="gray.600">{dateFormatter.format(invoice.dueDate)}</Table.Cell>
                   <Table.Cell color="gray.800" fontWeight="semibold">
                     {currencyFormatter.format(invoice.totalAmount)}
                   </Table.Cell>
-                  <Table.Cell color={invoice.balanceDue === 0 ? 'gray.500' : 'red.500'} fontWeight="medium">
-                    {currencyFormatter.format(invoice.balanceDue)}
+                  <Table.Cell
+                    color={getInvoiceBalance(invoice) === 0 ? 'gray.500' : 'red.500'}
+                    fontWeight="medium"
+                  >
+                    {currencyFormatter.format(getInvoiceBalance(invoice))}
                   </Table.Cell>
                   <Table.Cell>
                     <InvoiceStatusBadge status={invoice.status} />
@@ -231,14 +235,14 @@ export function InvoicesPage() {
             <Card.Body p={4} display="flex" flexDirection="column" gap={3}>
               <Flex justify="space-between" align="center">
                 <Text fontWeight="semibold" color="gray.800">
-                  {formatPeriod(invoice.period)}
+                  {formatPeriod(invoice.month)}
                 </Text>
                 <InvoiceStatusBadge status={invoice.status} />
               </Flex>
               <Stack gap={2}>
                 <Flex justify="space-between" fontSize="sm">
                   <Text color="gray.500">Phát hành</Text>
-                  <Text>{dateFormatter.format(invoice.issueDate)}</Text>
+                  <Text>{dateFormatter.format(invoice.createdAt)}</Text>
                 </Flex>
                 <Flex justify="space-between" fontSize="sm">
                   <Text color="gray.500">Hạn thanh toán</Text>
@@ -250,8 +254,11 @@ export function InvoicesPage() {
                 </Flex>
                 <Flex justify="space-between" fontSize="sm">
                   <Text color="gray.500">Còn nợ</Text>
-                  <Text fontWeight="semibold" color={invoice.balanceDue === 0 ? 'gray.600' : 'red.500'}>
-                    {currencyFormatter.format(invoice.balanceDue)}
+                  <Text
+                    fontWeight="semibold"
+                    color={getInvoiceBalance(invoice) === 0 ? 'gray.600' : 'red.500'}
+                  >
+                    {currencyFormatter.format(getInvoiceBalance(invoice))}
                   </Text>
                 </Flex>
                 <Box>
@@ -259,13 +266,14 @@ export function InvoicesPage() {
                     Chi tiết
                   </Text>
                   <Stack gap={1} mt={1}>
-                    {invoice.lineItems.map((item) => (
+                    {getInvoiceBreakdown(invoice).map((item) => (
                       <Flex key={item.id} justify="space-between" fontSize="xs">
                         <Text color="gray.600">
                           • {item.label}
-                          {item.description ? ` (${item.description})` : ''}
                         </Text>
-                        <Text fontWeight="medium">{currencyFormatter.format(item.amount)}</Text>
+                        <Text fontWeight="medium">
+                          {currencyFormatter.format(item.amount)}
+                        </Text>
                       </Flex>
                     ))}
                   </Stack>
@@ -284,9 +292,26 @@ export function InvoicesPage() {
   );
 }
 
-function formatPeriod(period: string) {
-  const [year, month] = period.split('-');
-  return `Tháng ${month}/${year}`;
+function getInvoiceBalance(invoice: Invoice) {
+  if (invoice.status === InvoiceStatus.PAID || invoice.status === InvoiceStatus.CANCELLED) {
+    return 0;
+  }
+  return invoice.totalAmount;
+}
+
+function getInvoiceBreakdown(invoice: Invoice) {
+  return [
+    { id: 'rent', label: 'Tiền phòng', amount: invoice.rentAmount },
+    { id: 'electric', label: 'Điện', amount: invoice.electricFee },
+    { id: 'water', label: 'Nước', amount: invoice.waterFee },
+    { id: 'other', label: 'Phí khác', amount: invoice.otherFees },
+  ].filter((item) => item.amount > 0);
+}
+
+function formatPeriod(period: Date) {
+  const month = period.getMonth() + 1;
+  const year = period.getFullYear();
+  return `Tháng ${month.toString().padStart(2, '0')}/${year}`;
 }
 
 function SimpleStats(props: { total: string; outstanding: string; overdue: string; paid: string }) {

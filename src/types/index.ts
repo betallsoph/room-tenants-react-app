@@ -1,8 +1,7 @@
 // Shared types for the tenant-facing application
 
 export const InvoiceStatus = {
-  DRAFT: 'draft',
-  SENT: 'sent',
+  PENDING: 'pending',
   PAID: 'paid',
   OVERDUE: 'overdue',
   CANCELLED: 'cancelled',
@@ -10,29 +9,39 @@ export const InvoiceStatus = {
 
 export type InvoiceStatus = typeof InvoiceStatus[keyof typeof InvoiceStatus];
 
-export interface InvoiceLineItem {
-  id: string;
-  label: string;
-  amount: number;
-  quantity?: number;
-  unit?: string;
-  description?: string;
-}
+export const RoomStatus = {
+  AVAILABLE: 'available',
+  OCCUPIED: 'occupied',
+  MAINTENANCE: 'maintenance',
+  RESERVED: 'reserved',
+} as const;
+
+export type RoomStatus = typeof RoomStatus[keyof typeof RoomStatus];
+
+export const TenantStatus = {
+  ACTIVE: 'active',
+  EXPIRED: 'expired',
+  PENDING: 'pending',
+} as const;
+
+export type TenantStatus = typeof TenantStatus[keyof typeof TenantStatus];
 
 export interface Invoice {
   id: string;
-  code: string;
-  period: string; // YYYY-MM
-  issueDate: Date;
+  tenantId: string;
+  roomId: string;
+  month: Date;
   dueDate: Date;
-  status: InvoiceStatus;
+  rentAmount: number;
+  electricFee: number;
+  waterFee: number;
+  otherFees: number;
   totalAmount: number;
-  balanceDue: number;
-  lineItems: InvoiceLineItem[];
-  notes?: string;
+  status: InvoiceStatus;
   paidAt?: Date;
-  sentAt?: Date;
-  downloadUrl?: string;
+  notes?: string;
+  createdAt: Date;
+  updatedAt: Date;
 }
 
 export const RequestStatus = {
@@ -83,15 +92,29 @@ export interface UtilityUsage {
 }
 
 export interface TenantRoomInfo {
-  building: string;
-  block: string;
+  building: {
+    id: string;
+    name: string;
+    address: string;
+  };
+  block: {
+    id: string;
+    name: string;
+  };
+  roomId: string;
   roomNumber: string;
-  floor: number;
+  name: string;
   area: number;
+  capacity: number;
+  price: number;
+  status: RoomStatus;
+  amenities?: string[];
+  description?: string;
   roommates: Array<{
     id: string;
     fullName: string;
     phone: string;
+    status: TenantStatus;
   }>;
 }
 
@@ -101,10 +124,15 @@ export interface TenantProfile {
   email: string;
   phone: string;
   avatarUrl?: string;
+  idCard: string;
+  dateOfBirth: Date;
+  hometown?: string;
   moveInDate: Date;
-  contractEndDate: Date;
+  moveOutDate?: Date;
+  contractEndDate?: Date;
   deposit: number;
   monthlyRent: number;
+  status: TenantStatus;
   emergencyContact: {
     name: string;
     phone: string;
